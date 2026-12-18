@@ -197,8 +197,11 @@ and product offers in `fixtures/monid/prices/`.
   - partial or reordered lists
   - storm figures for an unresolved station
   - a screen without the `EvidenceBadge`
-  - model text with digits, number words, links, coverage or outcome words
-    (covered, valid, approved...), safety advice, or "live"
+  - a note key that does not fit the facts (for example "choose your station"
+    on an address that already resolved)
+- The model writes no prose. Titles and notes are keys into sentences the
+  desk owns, so it cannot state a figure, claim coverage, give safety advice,
+  call fixture data live, or name a station.
 - Generated screens have no write actions. `StationPick` buttons are host
   controls that re-ask with the person's choice, and the server accepts only
   a choice from that address's candidates.
