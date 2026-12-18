@@ -23,7 +23,7 @@ number is computed by code, and the model only arranges the screen.
   address that day, and chat answers with made-up numbers don't help."
 - **5–20 s:** Click "Did the storm hit my house on 9 June?" The storm card
   streams in: peak gust 64 mph at 15:25 local, three usable samples, and the
-  70+ reading excluded because it failed the quality check. The typed 58 mph
+  71 mph reading, excluded because it failed the quality check. The typed 58 mph
   trigger is met.
 - **20–30 s:** Click "Show the proof note for the adjuster." A citation note
   appears with station, window, source and capture time.
