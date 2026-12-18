@@ -1,0 +1,15 @@
+{
+  "source": "Weather Underground station history via Monid",
+  "synthetic": true,
+  "capturedAt": "2026-06-10T14:05:00Z",
+  "stationId": "SYN-WU-ELM01",
+  "localDate": "2026-06-09",
+  "observations": [
+    { "obsTimeUtc": "2026-06-09T04:40:00Z", "windGustMph": "22", "precipIn": "0.00", "qcStatus": 1 },
+    { "obsTimeUtc": "2026-06-09T18:10:00Z", "windGustMph": "31", "precipIn": "0.10", "qcStatus": 1 },
+    { "obsTimeUtc": "2026-06-09T20:25:00Z", "windGustMph": "64", "precipIn": "0.85", "qcStatus": 1 },
+    { "obsTimeUtc": "2026-06-09T20:40:00Z", "windGustMph": "71", "precipIn": "0.20", "qcStatus": 0 },
+    { "obsTimeUtc": "2026-06-09T21:05:00Z", "windGustMph": "47", "precipIn": "0.40", "qcStatus": 1 },
+    { "obsTimeUtc": "2026-06-10T05:30:00Z", "windGustMph": "15", "precipIn": "0.00", "qcStatus": 1 }
+  ]
+}

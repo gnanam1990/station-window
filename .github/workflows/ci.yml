@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # OpenUI's install step must not phone home from CI.
+      DO_NOT_TRACK: "1"
+      OPENUI_TELEMETRY_DISABLED: "1"
+      SW_DATABASE_URL: postgres://station:station_local_dev@127.0.0.1:55432/postgres
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: station
+          POSTGRES_PASSWORD: station_local_dev
+          POSTGRES_DB: station_window
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U station -d station_window"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test

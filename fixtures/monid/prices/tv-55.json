@@ -1,0 +1,12 @@
+{
+  "source": "Product search via Monid",
+  "synthetic": true,
+  "capturedAt": "2026-06-11T09:30:00Z",
+  "query": "tv-55",
+  "currency": "USD",
+  "offers": [
+    { "id": "offer-tv-a", "title": "55 inch 4K television", "price": "429.99", "seller": "Synthetic store A" },
+    { "id": "offer-tv-b", "title": "55 inch 4K television", "price": "499.00", "seller": "Synthetic store B" },
+    { "id": "offer-tv-c", "title": "55 inch 4K television", "price": "379.50", "seller": "Synthetic store C" }
+  ]
+}

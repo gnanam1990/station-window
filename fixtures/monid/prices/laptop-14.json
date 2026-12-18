@@ -1,0 +1,11 @@
+{
+  "source": "Product search via Monid",
+  "synthetic": true,
+  "capturedAt": "2026-06-11T09:32:00Z",
+  "query": "laptop-14",
+  "currency": "USD",
+  "offers": [
+    { "id": "offer-laptop-a", "title": "14 inch laptop, 16 GB", "price": "749.00", "seller": "Synthetic store B" },
+    { "id": "offer-laptop-b", "title": "14 inch laptop, 16 GB", "price": "812.25", "seller": "Synthetic store C" }
+  ]
+}

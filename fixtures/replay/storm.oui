@@ -1,0 +1,5 @@
+root = Answer("Storm at your station on the loss date", [main, obs, badge, note])
+main = StormProofCard("storm")
+obs = ObsTable(["obs-1", "obs-2", "obs-3", "obs-4", "obs-5", "obs-6"])
+badge = EvidenceBadge("evidence")
+note = Note("These are station measurements for your local day. They do not decide coverage.", "info")

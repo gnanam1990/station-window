@@ -1,0 +1,4 @@
+root = Answer("Replacement offers for your contents", [main, badge, note])
+main = ContentsTable(["item-tv", "item-sofa", "item-laptop", "item-rug"])
+badge = EvidenceBadge("evidence")
+note = Note("These are listed replacement offers, not a valuation. Items without offers stay unpriced.", "info")
