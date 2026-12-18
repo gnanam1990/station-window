@@ -1,4 +1,4 @@
-root = Answer("Dates you entered", [main, badge, note])
+root = Answer("deadlines", [main, badge, note])
 main = DeadlineList(["dl-notice", "dl-proof"])
 badge = EvidenceBadge("evidence")
-note = Note("Only dates you typed are shown. Check them against your policy wording.", "info")
+note = Note("typed_dates_only")

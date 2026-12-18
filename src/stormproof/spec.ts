@@ -4,21 +4,44 @@
  * file, so the model, the validator and the page share one set of components.
  *
  * Every prop is a reference into facts the desk computed. No prop can carry a
- * gust, a price, a date or a day count, so the model cannot state one. There
- * are no actions: a generated screen cannot submit, pay, file or pick.
+ * gust, a price, a date or a day count, so the model cannot state one. The
+ * model writes no prose either: titles and notes are keys into sentences the
+ * desk owns. There are no actions: a generated screen cannot submit, pay,
+ * file or pick.
  */
 import { createLibrary, defineComponent } from "@openuidev/lang-core";
 import { z } from "zod/v4";
 
-export const NOTE_TONES = ["info", "warn"] as const;
-export type NoteTone = (typeof NOTE_TONES)[number];
 export const MAX_BLOCKS = 6;
-export const MAX_NOTE_CHARS = 180;
-export const MAX_TITLE_CHARS = 80;
+
+/** Every sentence a Note can show. The model picks a key; the desk owns the words. */
+export const NOTES = {
+  measurements_only: { tone: "info", text: "These are station measurements for your local day. They do not decide coverage." },
+  no_reading: { tone: "warn", text: "No usable station reading is on file for that local day." },
+  unknown_station: { tone: "warn", text: "This address has no documented station, so no storm figure is shown." },
+  pick_station: { tone: "warn", text: "This address matches several stations. Choose yours; the desk never picks a station for you." },
+  proof_scope: { tone: "info", text: "This note records measurements and their source only. It does not decide coverage." },
+  listed_not_valuation: { tone: "info", text: "These are listed replacement offers, not a valuation. Items without offers stay unpriced." },
+  typed_dates_only: { tone: "info", text: "Only dates you typed are shown. Check them against your policy wording." },
+  no_dates: { tone: "warn", text: "You have not entered any dates. The desk does not know your policy deadlines." },
+  ask_hint: { tone: "info", text: "Ask whether the storm hit, for the proof note, what your contents are worth, or which dates you entered." },
+} as const;
+export type NoteKind = keyof typeof NOTES;
+export const NOTE_KINDS = Object.keys(NOTES) as [NoteKind, ...NoteKind[]];
+
+/** Every heading an Answer can show, by key. */
+export const TITLES = {
+  storm: "Storm at your station on the loss date",
+  proof: "Proof note for the adjuster",
+  contents: "Replacement offers for your contents",
+  deadlines: "Dates you entered",
+  overview: "Your claim at a glance",
+} as const;
+export type TitleKey = keyof typeof TITLES;
+export const TITLE_KEYS = Object.keys(TITLES) as [TitleKey, ...TitleKey[]];
 
 export const noteProps = z.object({
-  text: z.string().describe("One plain sentence, at most 180 characters, with no digits, amounts, dates, names or links"),
-  tone: z.enum(NOTE_TONES).optional().describe("info or warn"),
+  kind: z.enum(NOTE_KINDS).describe(`One of: ${NOTE_KINDS.join(", ")}. The desk shows its own sentence for the key.`),
 });
 export const stormProofCardProps = z.object({ stormId: z.string().describe("The storm reference from the request") });
 export const obsTableProps = z.object({ obsIds: z.array(z.string()).describe("Every observation reference, in the order given") });
@@ -30,7 +53,7 @@ export const evidenceBadgeProps = z.object({ evidenceId: z.string().describe("Th
 
 export const DESCRIPTIONS = {
   Answer: "The single root of an answer screen. Holds one to six blocks, the most useful first, and always an EvidenceBadge.",
-  Note: "One short sentence on what matters now. Never repeats or computes figures and never gives safety advice.",
+  Note: "A fixed sentence the desk owns, chosen by key: what matters now for this answer.",
   StormProofCard: "The measured storm at the resolved station for the loss date's local day: peak gust, precipitation, and the policyholder's typed trigger. The desk supplies every figure.",
   ObsTable: "Every station capture for that day, with the reason each excluded one does not count.",
   CitationNote: "A factual note an adjuster can read: station, window, measurements and source time. It does not decide coverage.",
@@ -53,7 +76,7 @@ const DeadlineListSpec = def("DeadlineList", deadlineListProps);
 const EvidenceBadgeSpec = def("EvidenceBadge", evidenceBadgeProps);
 
 export const answerProps = z.object({
-  title: z.string().describe("A short heading with no digits, amounts, dates or names"),
+  title: z.enum(TITLE_KEYS).describe(`One of: ${TITLE_KEYS.join(", ")}. The desk shows its own heading for the key.`),
   blocks: z
     .array(z.union([
       NoteSpec.ref, StormProofCardSpec.ref, ObsTableSpec.ref, CitationNoteSpec.ref,

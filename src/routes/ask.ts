@@ -22,11 +22,14 @@ import { createMonidClient, MonidLiveBlocked } from "../stormproof/monid.ts";
 const MAX_QUESTION = 500;
 const MINUTE_MS = 60_000;
 const STATION_ID = /^[A-Za-z0-9-]{1,64}$/;
+/** Live generation is a paid model call: cap how many run at once across the desk. */
+const MAX_LIVE_IN_FLIGHT = 4;
 
 function rateLimiter(perMinute: number) {
   const hits = new Map<string, number[]>();
   return (key: string) => {
     const now = Date.now();
+    for (const [k, times] of hits) if (times.every((t) => now - t >= MINUTE_MS)) hits.delete(k);
     const recent = (hits.get(key) ?? []).filter((t) => now - t < MINUTE_MS);
     if (recent.length >= perMinute) return false;
     hits.set(key, [...recent, now]);
@@ -46,6 +49,7 @@ function parseBody(raw: unknown): { question: string; stationChoice?: string } {
 export function registerAskRoutes(app: FastifyInstance, config: AppConfig, clock: Clock) {
   const monid = createMonidClient(config.monidMode);
   const allow = rateLimiter(config.askPerMinute);
+  let liveInFlight = 0;
   const live: LiveConfig | undefined = config.askMode === "live" && config.thesysApiKey && config.modelName
     ? {
       baseUrl: config.modelBaseUrl, model: config.modelName, apiKey: config.thesysApiKey,
@@ -72,12 +76,22 @@ export function registerAskRoutes(app: FastifyInstance, config: AppConfig, clock
       throw e;
     }
     if (!allow(req.ctx.principalId)) throw rateLimited("too many questions; wait a minute", 60);
+    if (live && liveInFlight >= MAX_LIVE_IN_FLIGHT) throw rateLimited("the desk is answering other questions; try again shortly", 5);
 
     const controller = new AbortController();
-    req.raw.on("close", () => controller.abort());
+    // The response closing before it finished means the person went away: stop the upstream call.
+    reply.raw.on("close", () => { if (!reply.raw.writableFinished) controller.abort(); });
+    if (live) liveInFlight++;
     async function* body() {
-      for await (const e of runAsk({ question, facts, live, delayMs: config.askDelayMs, signal: controller.signal })) {
-        yield toSse(e);
+      try {
+        for await (const e of runAsk({ question, facts, live, delayMs: config.askDelayMs, signal: controller.signal })) {
+          yield toSse(e);
+        }
+      } catch (e) {
+        console.error("[ask] run failed:", e instanceof Error ? e.message : "unknown");
+        yield toSse({ event: "error", data: { message: "the answer failed; ask again" } });
+      } finally {
+        if (live) liveInFlight--;
       }
     }
 

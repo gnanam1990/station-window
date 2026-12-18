@@ -6,7 +6,7 @@ import { createMonidClient } from "../../src/stormproof/monid.ts";
 import {
   classifyIntent, extractProgram, modelInput, replayProgram, systemPrompt, validateProgram, INTENTS,
 } from "../../src/stormproof/program.ts";
-import { contentsTableProps, noteProps, stationPickProps } from "../../src/stormproof/spec.ts";
+import { answerProps, contentsTableProps, noteProps, stationPickProps } from "../../src/stormproof/spec.ts";
 
 const clock = new FrozenClock(new Date("2026-06-12T15:00:00Z"));
 const monid = createMonidClient("fixture");
@@ -17,15 +17,16 @@ const ok = (program: string, facts = elm) => validateProgram(program, facts);
 const errorsOf = (program: string, facts = elm) => ok(program, facts).errors.join(" | ");
 
 const GOOD = [
-  'root = Answer("Storm on the loss date", [main, badge])',
+  'root = Answer("storm", [main, badge])',
   'main = StormProofCard("storm")',
   'badge = EvidenceBadge("evidence")',
 ].join("\n");
 
 describe("Stormproof OpenUI spec", () => {
   it("parses valid props and rejects bad ones", () => {
-    expect(noteProps.safeParse({ text: "Choose a station.", tone: "warn" }).success).toBe(true);
-    expect(noteProps.safeParse({ text: "x", tone: "ok-ish" }).success).toBe(false);
+    expect(noteProps.safeParse({ kind: "pick_station" }).success).toBe(true);
+    expect(noteProps.safeParse({ kind: "The insurer will reimburse you" }).success).toBe(false);
+    expect(answerProps.safeParse({ title: "Your claim is covered", blocks: [] }).success).toBe(false);
     expect(contentsTableProps.safeParse({ itemIds: ["item-tv"] }).success).toBe(true);
     expect(contentsTableProps.safeParse({ itemIds: "item-tv" }).success).toBe(false);
     expect(stationPickProps.safeParse({ candidateIds: [] }).success).toBe(true);
@@ -85,13 +86,13 @@ describe("validator fails closed", () => {
   });
 
   it("requires the evidence badge so the source time is always on screen", () => {
-    const p = ['root = Answer("Storm", [main])', 'main = StormProofCard("storm")'].join("\n");
+    const p = ['root = Answer("storm", [main])', 'main = StormProofCard("storm")'].join("\n");
     expect(errorsOf(p)).toMatch(/EvidenceBadge/);
   });
 
   it("rejects a partial or reordered list", () => {
     const p = [
-      'root = Answer("Contents", [main, badge])',
+      'root = Answer("contents", [main, badge])',
       'main = ContentsTable(["item-sofa", "item-tv", "item-laptop", "item-rug"])',
       'badge = EvidenceBadge("evidence")',
     ].join("\n");
@@ -99,18 +100,28 @@ describe("validator fails closed", () => {
   });
 
   it("never lets a screen show storm figures for an unchosen station", () => {
-    const p = ['root = Answer("Storm", [main, badge])', 'main = StormProofCard("storm")', 'badge = EvidenceBadge("evidence")'].join("\n");
+    const p = ['root = Answer("storm", [main, badge])', 'main = StormProofCard("storm")', 'badge = EvidenceBadge("evidence")'].join("\n");
     expect(errorsOf(p, river)).toMatch(/station is not resolved/);
   });
 
-  it("rejects digits, spelled numbers, links, coverage claims, safety advice and live claims in model text", () => {
-    const withNote = (text: string) => `${GOOD.replace("[main, badge]", "[main, badge, n]")}\nn = Note(${JSON.stringify(text)}, "info")`;
-    expect(errorsOf(withNote("Gusts reached 64 mph."))).toMatch(/digits/);
-    expect(errorsOf(withNote("Gusts reached sixty four."))).toMatch(/spell out/);
-    expect(errorsOf(withNote("See www.example.com for more."))).toMatch(/link/);
-    expect(errorsOf(withNote("Your claim is covered."))).toMatch(/coverage|outcome/);
-    expect(errorsOf(withNote("Stay indoors, it is not safe."))).toMatch(/safety/);
-    expect(errorsOf(withNote("This is live station data."))).toMatch(/live/);
+  it("lets the model write no prose: notes and titles are code-owned keys", () => {
+    const withNote = (arg: string) => `${GOOD.replace("[main, badge]", "[main, badge, n]")}\nn = Note(${arg})`;
+    expect(ok(withNote('"measurements_only"')).ok).toBe(true);
+    for (const text of ["The insurer will reimburse you and you should go outside", "Riverside is clearly your station", "Gusts reached 64 mph."]) {
+      expect(ok(withNote(JSON.stringify(text))).ok, text).toBe(false);
+    }
+    expect(ok(GOOD.replace('Answer("storm"', 'Answer("Your claim is covered"')).ok).toBe(false);
+  });
+
+  it("rejects a note key that does not fit the facts", () => {
+    const withNote = (kind: string, facts = elm, base = GOOD) =>
+      ok(`${base.replace("[main, badge]", "[main, badge, n]")}\nn = Note("${kind}")`, facts);
+    expect(withNote("pick_station").errors.join(" ")).toMatch(/does not fit/);
+    expect(withNote("no_reading").errors.join(" ")).toMatch(/does not fit/);
+    expect(withNote("no_dates").errors.join(" ")).toMatch(/does not fit/);
+    const pickBase = ['root = Answer("storm", [main, badge])', 'main = StationPick(["station-SYN-WU-RIV01", "station-SYN-WU-RIV02"])', 'badge = EvidenceBadge("evidence")'].join("\n");
+    expect(withNote("pick_station", river, pickBase).ok).toBe(true);
+    expect(withNote("measurements_only", river, pickBase).errors.join(" ")).toMatch(/does not fit/);
   });
 
   it("rejects state, queries and oversize programs", () => {

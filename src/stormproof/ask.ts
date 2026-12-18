@@ -24,7 +24,7 @@ export interface LiveConfig {
   fetch: typeof fetch;
 }
 
-export interface AskEvent { event: "facts" | "delta" | "progress" | "done"; data: unknown }
+export interface AskEvent { event: "facts" | "delta" | "progress" | "done" | "error"; data: unknown }
 
 export interface AskDone {
   mode: "live" | "replay";

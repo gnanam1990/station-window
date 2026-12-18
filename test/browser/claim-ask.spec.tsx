@@ -68,4 +68,32 @@ describe("ClaimAsk (OpenUI answer screens)", () => {
     expect(within(card).getByText("41 mph")).toBeTruthy();
     expect(within(card).getByText(/does not meet/)).toBeTruthy();
   });
+
+  it("recovers when the stream ends without a done event", async () => {
+    const errors: unknown[] = [];
+    const cut: AskFn = async function* (claimId, body, signal) {
+      for await (const e of ask(claimId, body, signal)) {
+        if (e.event === "done") return;
+        yield e;
+      }
+    };
+    render(<ClaimAsk client={client} claimId="claim-demo-1" onError={(e) => errors.push(e)} ask={cut} />);
+    const button = await screen.findByRole("button", { name: "Did the storm hit my house on 9 June?" });
+    await userEvent.click(button);
+    await waitFor(() => expect(errors).toHaveLength(1));
+    expect(String(errors[0])).toMatch(/ended early/);
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("keeps a station choice only once the re-ask succeeds", async () => {
+    const failing: AskFn = async function* (claimId, body, signal) {
+      if (body.stationChoice) throw new Error("station_not_candidate");
+      yield* ask(claimId, body, signal);
+    };
+    render(<ClaimAsk client={client} claimId="claim-demo-2" onError={() => {}} ask={failing} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Did the storm hit my house on 9 June?" }));
+    const pick = await screen.findByRole("region", { name: "Choose your station" });
+    await userEvent.click(within(pick).getByRole("button", { name: /Riverside South/ }));
+    await waitFor(() => expect(screen.queryByText(/station chosen by you/)).toBeNull());
+  });
 });

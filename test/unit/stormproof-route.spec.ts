@@ -25,7 +25,7 @@ function appWith(config: Partial<AppConfig> = {}): FastifyInstance {
 const ask = (app: FastifyInstance, payload: unknown, role = "analyst", id = "claim-demo-1") =>
   app.inject({ method: "POST", url: `/api/claims/${id}/ask`, headers: { "x-role": role, "content-type": "application/json" }, payload: payload as never });
 
-const LIVE_PROGRAM = 'root = Answer("Proof", [main, badge])\nmain = CitationNote("citation")\nbadge = EvidenceBadge("evidence")';
+const LIVE_PROGRAM = 'root = Answer("proof", [main, badge])\nmain = CitationNote("citation")\nbadge = EvidenceBadge("evidence")';
 const fakeProvider = (async () => new Response(
   `data: ${JSON.stringify({ choices: [{ delta: { content: LIVE_PROGRAM } }] })}\n\ndata: [DONE]\n\n`,
   { status: 200, headers: { "content-type": "text/event-stream" } },

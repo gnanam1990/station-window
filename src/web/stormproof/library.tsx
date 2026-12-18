@@ -9,7 +9,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { createLibrary, defineComponent } from "@openuidev/react-lang";
 import type { ClaimFacts } from "../../stormproof/facts.ts";
 import {
-  DESCRIPTIONS, answerProps, citationNoteProps, contentsTableProps, deadlineListProps, evidenceBadgeProps,
+  DESCRIPTIONS, NOTES, TITLES, answerProps, citationNoteProps, contentsTableProps, deadlineListProps, evidenceBadgeProps,
   noteProps, obsTableProps, stationPickProps, stormProofCardProps,
 } from "../../stormproof/spec.ts";
 
@@ -35,14 +35,15 @@ function Block({ label, children }: { label: string; children: ReactNode }) {
 const Answer = defineComponent({
   name: "Answer", description: DESCRIPTIONS.Answer, props: answerProps,
   component: function AnswerView({ props, renderNode }) {
-    return <div className="ask-answer"><h3>{props.title}</h3>{renderNode(props.blocks)}</div>;
+    return <div className="ask-answer"><h3>{TITLES[props.title]}</h3>{renderNode(props.blocks)}</div>;
   },
 });
 
 const Note = defineComponent({
   name: "Note", description: DESCRIPTIONS.Note, props: noteProps,
   component: function NoteView({ props }) {
-    return <p className={`ask-note tone-${props.tone ?? "info"}`}>{props.text}</p>;
+    const note = NOTES[props.kind];
+    return <p className={`ask-note tone-${note.tone}`}>{note.text}</p>;
   },
 });
 
@@ -62,7 +63,7 @@ const StormProofCard = defineComponent({
             <>
               <dt>Peak wind gust</dt><dd>{`${s.peakGust} mph`}</dd>
               <dt>Peak at</dt><dd>{`${s.peakGustLocal} local time`}</dd>
-              <dt>Precipitation</dt><dd>{`${s.precipTotal} in over usable samples`}</dd>
+              <dt>Precipitation</dt><dd>{s.precipTotal === null ? "not available for every usable sample" : `${s.precipTotal} in over usable samples`}</dd>
               <dt>Samples</dt><dd>{`${s.usableCount} usable, ${s.excludedCount} excluded`}</dd>
             </>
           ) : <><dt>Measurement</dt><dd>No usable reading on file for that local day.</dd></>}
@@ -155,7 +156,9 @@ const ContentsTable = defineComponent({
             ))}
           </tbody>
         </table>
-        <p>{`Listed total: ${money(c.low, c.currency)} to ${money(c.high, c.currency)} (${c.pricedCount} priced, ${c.unpricedCount} unpriced).`}</p>
+        <p>{c.low === null || c.high === null
+          ? `Offers are in more than one currency, so no total is shown (${c.pricedCount} priced, ${c.unpricedCount} unpriced).`
+          : `Listed total: ${money(c.low, c.currency)} to ${money(c.high, c.currency)} (${c.pricedCount} priced, ${c.unpricedCount} unpriced).`}</p>
         <p className="muted">Listed replacement prices, not a valuation.</p>
       </Block>
     );

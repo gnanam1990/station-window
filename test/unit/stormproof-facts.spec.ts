@@ -1,3 +1,6 @@
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FrozenClock } from "../../src/core/clock.ts";
 import { buildClaimFacts, listClaims, resolveStation } from "../../src/stormproof/facts.ts";
@@ -114,6 +117,26 @@ describe("Stormproof claim facts (fixture Monid)", () => {
 
   it("rejects an unknown claim", () => {
     expect(() => buildClaimFacts("claim-nope", { clock, monid })).toThrow(/not found/);
+  });
+
+  it("never understates rain or sums different currencies", () => {
+    const dir = mkdtempSync(join(tmpdir(), "monid-"));
+    try {
+      cpSync(join("fixtures", "monid"), dir, { recursive: true });
+      const hist = join(dir, "wu-history", "SYN-WU-ELM01_2026-06-09.json");
+      const h = JSON.parse(readFileSync(hist, "utf8"));
+      h.observations[2].precipIn = null;
+      writeFileSync(hist, JSON.stringify(h));
+      const sofa = join(dir, "prices", "sofa-3seat.json");
+      writeFileSync(sofa, JSON.stringify({ ...JSON.parse(readFileSync(sofa, "utf8")), currency: "EUR" }));
+      const f = buildClaimFacts("claim-demo-1", { clock, monid: createMonidClient("fixture", dir + sep) });
+      expect(f.storm.peakGust).toBe("64");
+      expect(f.storm.precipTotal).toBeNull();
+      expect(f.citation.lines.join(" ")).toMatch(/precipitation not reported/);
+      expect(f.contents).toMatchObject({ low: null, high: null, currency: "mixed", pricedCount: 3 });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

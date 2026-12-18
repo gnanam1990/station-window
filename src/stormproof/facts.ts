@@ -19,7 +19,12 @@ import type { MonidClient, MonidMode, PriceResult } from "./monid.ts";
 
 // ------------------------------------------------------------------ fixtures
 
-const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** A real calendar date: "2026-02-31" does not silently roll into March. */
+const calendarDate = () => z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((s) => {
+  const [y, m, d] = s.split("-").map(Number);
+  const t = new Date(Date.UTC(y!, m! - 1, d!));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m! - 1 && t.getUTCDate() === d;
+}, "not a calendar date");
 const OPERATORS = ["lt", "lte", "gt", "gte", "eq", "neq"] as const;
 
 const stationSchema = z.object({
@@ -33,7 +38,7 @@ const stationSchema = z.object({
 const claimSchema = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
-  lossLocalDate: z.string().regex(LOCAL_DATE),
+  lossLocalDate: calendarDate(),
   zone: z.string().min(1),
   stationAlias: z.string().min(1),
   trigger: z.object({
@@ -47,7 +52,7 @@ const claimSchema = z.object({
     id: z.string().min(1), label: z.string().min(1), qty: z.number().int().min(1).max(99), priceQuery: z.string().min(1),
   })).max(50),
   deadlines: z.array(z.object({
-    id: z.string().min(1), label: z.string().min(1), date: z.string().regex(LOCAL_DATE), typedBy: z.literal("policyholder"),
+    id: z.string().min(1), label: z.string().min(1), date: calendarDate(), typedBy: z.literal("policyholder"),
   })).max(20),
 });
 
@@ -122,8 +127,9 @@ export interface ItemFact {
 
 export interface ContentsFact {
   id: "contents";
-  low: string;
-  high: string;
+  /** Null when priced items are in different currencies: they are never summed together. */
+  low: string | null;
+  high: string | null;
   currency: string;
   pricedCount: number;
   unpricedCount: number;
@@ -228,7 +234,9 @@ function measureStorm(claim: Claim, station: StationFact, monid: MonidClient): {
   const usable = observations.filter((o) => o.usable);
   const peakGust = maxDecimal(usable.map((o) => o.windGust!));
   const peak = usable.find((o) => o.windGust !== null && compareDecimal(o.windGust, peakGust ?? "") === 0) ?? null;
-  const precipTotal = usable.length ? usable.reduce((sum, o) => addDecimal(sum, o.precip ?? "0"), "0") : null;
+  // A usable sample without a precipitation value makes the total unknown, never understated.
+  const precipTotal = usable.length && usable.every((o) => o.precip !== null)
+    ? usable.reduce((sum, o) => addDecimal(sum, o.precip!), "0") : null;
   const t = claim.trigger;
   const triggerMet = peakGust !== null && t.unit === "mph" ? applyOperator(t.operator as Operator, peakGust, t.threshold) : null;
   return {
@@ -309,7 +317,8 @@ function citation(claim: Claim, station: StationFact, storm: StormFact): Citatio
   const s = storm;
   const lines = [`Station ${station.resolved.externalId} (${station.resolved.label}) for ${claim.lossLocalDate}, local day in ${claim.zone}.`];
   if (s.status === "measured") {
-    lines.push(`Peak wind gust ${s.peakGust} mph at ${s.peakGustLocal} local time; precipitation over usable samples ${s.precipTotal} in.`);
+    const rain = s.precipTotal === null ? "precipitation not reported for every usable sample" : `precipitation over usable samples ${s.precipTotal} in`;
+    lines.push(`Peak wind gust ${s.peakGust} mph at ${s.peakGustLocal} local time; ${rain}.`);
     lines.push(`Usable samples: ${s.usableCount}. Excluded: ${s.excludedCount} (outside the local day or failed the station quality check).`);
     const t = s.trigger;
     if (s.triggerMet !== null) {
@@ -339,11 +348,13 @@ export function buildClaimFacts(claimId: string, opts: FactOptions): ClaimFacts 
   const { storm, observations } = measureStorm(claim, station, opts.monid);
   const { items, sources } = priceItems(claim, opts.monid);
   const priced = items.filter((i) => i.status === "priced");
+  const currencies = new Set(priced.map((i) => i.currency));
+  const oneCurrency = currencies.size <= 1;
   const contents: ContentsFact = {
     id: "contents",
-    low: cents(priced.reduce((sum, i) => addDecimal(sum, i.low!), "0")),
-    high: cents(priced.reduce((sum, i) => addDecimal(sum, i.high!), "0")),
-    currency: items[0]?.currency ?? "USD",
+    low: oneCurrency ? cents(priced.reduce((sum, i) => addDecimal(sum, i.low!), "0")) : null,
+    high: oneCurrency ? cents(priced.reduce((sum, i) => addDecimal(sum, i.high!), "0")) : null,
+    currency: oneCurrency ? (priced[0]?.currency ?? items[0]?.currency ?? "USD") : "mixed",
     pricedCount: priced.length,
     unpricedCount: items.length - priced.length,
   };

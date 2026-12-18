@@ -25,7 +25,7 @@ export function fetchAsk(csrf: () => string | null): AskFn {
     let buffer = "";
     for (;;) {
       const { done, value } = await reader.read();
-      buffer += decoder.decode(value, { stream: !done });
+      buffer += decoder.decode(value, { stream: !done }).replace(/\r\n/g, "\n");
       if (buffer.length > MAX_BUFFER) throw new Error("answer too large");
       const blocks = buffer.split("\n\n");
       buffer = done ? "" : (blocks.pop() ?? "");

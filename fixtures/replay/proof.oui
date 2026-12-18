@@ -1,5 +1,5 @@
-root = Answer("Proof note for the adjuster", [main, storm, badge, note])
+root = Answer("proof", [main, storm, badge, note])
 main = CitationNote("citation")
 storm = StormProofCard("storm")
 badge = EvidenceBadge("evidence")
-note = Note("This note records measurements and their source only. It does not decide coverage.", "info")
+note = Note("proof_scope")

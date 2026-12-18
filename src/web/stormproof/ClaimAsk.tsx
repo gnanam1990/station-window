@@ -46,26 +46,29 @@ export function ClaimAsk({ client, claimId, onError, ask }: {
     running.current = controller;
     setLastQuestion(q);
     setView({ ...EMPTY, streaming: true });
+    let sawDone = false;
     try {
       for await (const msg of askFn(claimId, { question: q, ...(choice ? { stationChoice: choice } : {}) }, controller.signal)) {
         if (controller.signal.aborted) return;
+        if (msg.event === "error") throw new Error((msg.data as { message?: string }).message ?? "the answer failed");
         if (msg.event === "facts") setView((v) => ({ ...v, facts: (msg.data as { facts: ClaimFacts }).facts }));
         if (msg.event === "delta") setView((v) => ({ ...v, program: v.program + (msg.data as { text: string }).text }));
         if (msg.event === "done") {
           const done = msg.data as Done;
+          sawDone = true;
+          // A station choice counts only once the server answered with it.
+          setStationChoice(choice);
           setView((v) => ({ ...v, program: done.program, streaming: false, done }));
         }
       }
+      if (!sawDone && !controller.signal.aborted) throw new Error("the answer stream ended early; ask again");
     } catch (e) {
       if (!controller.signal.aborted) { onError(e); setView((v) => ({ ...v, streaming: false })); }
     }
   }, [askFn, claimId, onError]);
 
   const controls = useMemo(() => ({
-    chooseStation: (externalId: string) => {
-      setStationChoice(externalId);
-      void run(lastQuestion ?? SAMPLE_QUESTIONS[0], externalId);
-    },
+    chooseStation: (externalId: string) => { void run(lastQuestion ?? SAMPLE_QUESTIONS[0], externalId); },
   }), [lastQuestion, run]);
 
   const mode = view.done?.mode ?? (view.streaming ? "…" : null);
