@@ -1,0 +1,11 @@
+{
+  "source": "Weather Underground station history via Monid",
+  "synthetic": true,
+  "capturedAt": "2026-06-10T14:07:00Z",
+  "stationId": "SYN-WU-RIV01",
+  "localDate": "2026-06-09",
+  "observations": [
+    { "obsTimeUtc": "2026-06-09T19:50:00Z", "windGustMph": "33", "precipIn": "0.30", "qcStatus": 1 },
+    { "obsTimeUtc": "2026-06-09T20:30:00Z", "windGustMph": "59", "precipIn": "0.70", "qcStatus": 1 }
+  ]
+}

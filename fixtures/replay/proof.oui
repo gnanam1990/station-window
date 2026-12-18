@@ -1,0 +1,5 @@
+root = Answer("proof", [main, storm, badge, note])
+main = CitationNote("citation")
+storm = StormProofCard("storm")
+badge = EvidenceBadge("evidence")
+note = Note("proof_scope")

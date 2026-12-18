@@ -1,0 +1,23 @@
+[
+  {
+    "externalId": "SYN-WU-ELM01",
+    "label": "Elm Court home station (synthetic)",
+    "authority": "Weather Underground PWS network (synthetic id)",
+    "zone": "America/Chicago",
+    "aliases": [{ "alias": "elm-court", "documented": true }]
+  },
+  {
+    "externalId": "SYN-WU-RIV01",
+    "label": "Riverside North station (synthetic)",
+    "authority": "Weather Underground PWS network (synthetic id)",
+    "zone": "America/Chicago",
+    "aliases": [{ "alias": "riverside", "documented": true }, { "alias": "river", "documented": false }]
+  },
+  {
+    "externalId": "SYN-WU-RIV02",
+    "label": "Riverside South station (synthetic)",
+    "authority": "Weather Underground PWS network (synthetic id)",
+    "zone": "America/Chicago",
+    "aliases": [{ "alias": "riverside", "documented": true }]
+  }
+]

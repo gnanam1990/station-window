@@ -1,0 +1,11 @@
+{
+  "source": "Product search via Monid",
+  "synthetic": true,
+  "capturedAt": "2026-06-11T09:31:00Z",
+  "query": "sofa-3seat",
+  "currency": "USD",
+  "offers": [
+    { "id": "offer-sofa-a", "title": "Three-seat fabric sofa", "price": "899.00", "seller": "Synthetic store A" },
+    { "id": "offer-sofa-b", "title": "Three-seat fabric sofa", "price": "1149.99", "seller": "Synthetic store D" }
+  ]
+}

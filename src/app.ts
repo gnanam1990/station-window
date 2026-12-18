@@ -164,6 +164,8 @@ export async function buildApp(deps?: Partial<AppDeps>): Promise<FastifyInstance
   registerDeskRoutes(app, pool);
   const { registerOpsRoutes } = await import("./routes/ops.ts");
   registerOpsRoutes(app, pool, config, clock);
+  const { registerAskRoutes } = await import("./routes/ask.ts");
+  registerAskRoutes(app, config, clock);
 
   // serve the built workbench when present (npm run build → dist/); the vite
   // dev server proxies /api instead during development

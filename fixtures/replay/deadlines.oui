@@ -1,0 +1,4 @@
+root = Answer("deadlines", [main, badge, note])
+main = DeadlineList(["dl-notice", "dl-proof"])
+badge = EvidenceBadge("evidence")
+note = Note("typed_dates_only")

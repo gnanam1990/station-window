@@ -1,0 +1,4 @@
+root = Answer("contents", [main, badge, note])
+main = ContentsTable(["item-tv", "item-sofa", "item-laptop", "item-rug"])
+badge = EvidenceBadge("evidence")
+note = Note("listed_not_valuation")

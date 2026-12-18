@@ -119,3 +119,111 @@ Dockerfile                            ui-build + runtime stages
 
 See `docs/RUNBOOK.md` for the operator runbook and `evidence/` for captured
 module/test evidence.
+
+## Stormproof: ask the claim (OpenUI)
+
+Stormproof is an "ask the claim" screen built on the desk's own evidence code.
+A homeowner (signed in as an analyst or editor) asks a question about a storm
+claim, and the answer arrives as a generated screen instead of chat text.
+
+**What OpenUI does here.** The server sends the model only references (ids
+and statuses, never figures). The model returns an
+[OpenUI Lang](https://github.com/thesysdev/openui) program that picks and
+orders read-only components:
+
+| Component | Shows |
+|---|---|
+| `StormProofCard` | Peak gust, precipitation and sample counts for the loss date's local day at the resolved station, and whether the peak meets the trigger the policyholder typed |
+| `ObsTable` | Every station capture, with the reason each excluded one does not count |
+| `CitationNote` | A factual note for the adjuster: station, window, measurements, source and capture time |
+| `StationPick` | Shown when an address matches several stations. Only the person chooses |
+| `ContentsTable` | Lowest and highest listed replacement offer per item, with totals |
+| `DeadlineList` | Only dates the policyholder typed, with days remaining |
+| `EvidenceBadge` | Data source, capture time, and fixture replay vs live. It is required on every screen |
+
+The four demo questions produce four different screens:
+- "Did the storm hit my house on 9 June?"
+- "Show the proof note for the adjuster"
+- "What is my ruined contents list worth?"
+- "What dates do I need to hit?"
+
+**Code computes every figure.** `src/stormproof/facts.ts` reuses the desk's
+`localDayWindow` (`src/core/tz.ts`) and its exact decimal helpers
+(`src/core/decimal.ts`). Components look figures up by reference. Station
+resolution follows the desk's alias rule: only a documented alias with
+exactly one station resolves.
+
+### Run it
+
+```bash
+npm ci
+# follow Quick start above (Postgres, migrate, seed), then:
+SW_CLOCK_FROZEN_AT=2026-06-12T15:00:00Z SW_ASK_DELAY_MS=120 npm run dev
+npm run web     # open http://127.0.0.1:5173/#/claim/claim-demo-1, sign in with the analyst key
+```
+
+`SW_CLOCK_FROZEN_AT` puts "today" a few days after the synthetic storm, so the
+typed deadlines are still open. `claim-demo-2` shows the ambiguous-station case.
+
+- **Replay (the default, no key):** streams the code-built program for the
+  question's intent.
+- **Live generation:** set `GENERATION_MODE=live`, `THESYS_API_KEY` and
+  `MODEL_NAME` (optionally `MODEL_BASE_URL`, default `https://api.thesys.dev/v1`).
+  The validator then checks every model program, and any invalid output or
+  provider failure falls back to the code-built screen, labelled.
+
+Tests: `npx vitest run test/unit test/browser/claim-ask.spec.tsx` (no
+database), plus `test/integration/stormproof-ask.spec.ts` (Postgres; runs in
+CI). After changing a replay screen, run `npm run replay:write`.
+
+### Monid (paid) — fixture mode only
+
+The land-weather and price data are **synthetic fixtures** shaped as Monid
+responses: Weather Underground station history in `fixtures/monid/wu-history/`
+and product offers in `fixtures/monid/prices/`.
+- `MONID_MODE=fixture` (default) reads them.
+- `MONID_MODE=live` is a clearly marked switch that is **blocked in code**:
+  every call throws `MonidLiveBlocked`, and the route answers `503
+  monid_live_blocked`.
+- Wiring a real transport needs the owner's approval for paid calls, plus a
+  check of Monid's real response shapes against the zod schemas in
+  `src/stormproof/monid.ts`.
+
+### Guardrails
+
+- The validator (`src/stormproof/program.ts`) fails closed. It rejects:
+  - unknown components or ids
+  - any action, Query, Mutation or state
+  - partial or reordered lists
+  - storm figures for an unresolved station
+  - a screen without the `EvidenceBadge`
+  - a note key that does not fit the facts (for example "choose your station"
+    on an address that already resolved)
+- The model writes no prose. Titles and notes are keys into sentences the
+  desk owns, so it cannot state a figure, claim coverage, give safety advice,
+  call fixture data live, or name a station.
+- Generated screens have no write actions. `StationPick` buttons are host
+  controls that re-ask with the person's choice, and the server accepts only
+  a choice from that address's candidates.
+- The model never receives the question's digits, station ids, prices or
+  dates. The question is fenced as `<untrusted>`.
+- Unvalidated model text never reaches the browser: live mode streams only a
+  progress count.
+- Nothing here files, submits or decides a claim, or contacts an insurer.
+
+### Limits (honest)
+
+- **All data is synthetic:** claims, stations, Weather Underground history and
+  prices. There is no real land-weather feed yet, and no Monid call has ever
+  been made.
+- Monid data is not imported into the desk's observation store
+  (`/api/observations/import`). Facts are computed straight from the fixtures.
+- **Live Thesys generation was not run against the real API.** It is tested
+  with a fake provider only.
+- Intent is keyword-based.
+- Claims live in a fixture file, not in Postgres.
+- Wind gust is compared only when the trigger unit is mph. Any other unit is
+  shown as "not compared".
+- "Listed total" is a range of listed offers, not a valuation. Deadlines are
+  only what the policyholder typed. The desk knows no policy or legal
+  deadlines.

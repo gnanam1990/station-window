@@ -4,14 +4,18 @@ import { Inbox } from "./Inbox.tsx";
 import { MarketDetail } from "./MarketDetail.tsx";
 import { Queue } from "./Queue.tsx";
 import { Receipts } from "./Receipts.tsx";
+import { ClaimAsk } from "./stormproof/ClaimAsk.tsx";
 
 type Route = { name: "inbox" } | { name: "detail"; bindingId: string }
-  | { name: "queue" } | { name: "receipts" };
+  | { name: "queue" } | { name: "receipts" } | { name: "claim"; claimId: string };
 
 function parseHash(): Route {
   const h = location.hash.replace(/^#\/?/, "");
   const m = h.match(/^market\/(.+)$/);
   if (m?.[1]) return { name: "detail", bindingId: decodeURIComponent(m[1]) };
+  const c = h.match(/^claim\/(.+)$/);
+  if (c?.[1]) return { name: "claim", claimId: decodeURIComponent(c[1]) };
+  if (h === "claim") return { name: "claim", claimId: "claim-demo-1" };
   if (h === "queue") return { name: "queue" };
   if (h === "receipts") return { name: "receipts" };
   return { name: "inbox" };
@@ -91,6 +95,7 @@ export function App({ client }: { client: ApiClient }) {
           <a href="#/inbox" aria-current={route.name === "inbox" ? "page" : undefined}>Market inbox</a>
           <a href="#/queue" aria-current={route.name === "queue" ? "page" : undefined}>Review queue</a>
           <a href="#/receipts" aria-current={route.name === "receipts" ? "page" : undefined}>Receipts</a>
+          <a href="#/claim/claim-demo-1" aria-current={route.name === "claim" ? "page" : undefined}>Stormproof</a>
         </nav>
         <div className="refresh-bar">
           <span aria-live="polite" ref={liveRef}>
@@ -113,6 +118,7 @@ export function App({ client }: { client: ApiClient }) {
       {route.name === "detail" && <MarketDetail client={client} bindingId={route.bindingId} onError={reportError} />}
       {route.name === "queue" && <Queue client={client} onError={reportError} registerRefresh={registerRefresh} />}
       {route.name === "receipts" && <Receipts client={client} onError={reportError} registerRefresh={registerRefresh} />}
+      {route.name === "claim" && <ClaimAsk client={client} claimId={route.claimId} onError={reportError} />}
     </main>
   );
 }
